@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — {{ filename }}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+    :root{
+      --bg:#0d1117;--surface:#161b22;--card:#1c2333;
+      --accent:#2563eb;--accent2:#38bdf8;--green:#22c55e;
+      --purple:#a855f7;--orange:#f97316;--red:#ef4444;
+      --text:#f0f6fc;--muted:#8b949e;--border:#30363d;
+    }
+    html,body{font-family:'Sora',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+    .bg-grid{position:fixed;inset:0;z-index:0;
+      background-image:linear-gradient(rgba(37,99,235,0.04) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(37,99,235,0.04) 1px,transparent 1px);
+      background-size:50px 50px;pointer-events:none}
+    header{background:rgba(22,27,34,0.97);backdrop-filter:blur(16px);
+      border-bottom:1px solid var(--border);padding:0 32px;height:62px;
+      display:flex;align-items:center;justify-content:space-between;
+      position:sticky;top:0;z-index:100}
+    .logo{font-size:18px;font-weight:800}
+    .logo span{background:linear-gradient(135deg,var(--accent),var(--accent2));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .header-right{display:flex;align-items:center;gap:10px}
+    .file-tag{font-family:'JetBrains Mono',monospace;font-size:11px;
+      color:var(--accent2);background:rgba(56,189,248,0.08);
+      border:1px solid rgba(56,189,248,0.2);padding:4px 12px;border-radius:20px}
+    .btn{font-size:13px;font-weight:600;border:none;border-radius:10px;
+      padding:8px 16px;cursor:pointer;text-decoration:none;
+      display:flex;align-items:center;gap:6px;transition:all 0.25s}
+    .btn-back{color:var(--bg);background:var(--accent2)}
+    .btn-back:hover{background:var(--purple);transform:scale(1.05)}
+    .btn-dl{color:white;background:linear-gradient(135deg,var(--green),#15803d);
+      box-shadow:0 4px 16px rgba(34,197,94,0.3)}
+    .btn-dl:hover{transform:scale(1.05);box-shadow:0 8px 24px rgba(34,197,94,0.5)}
+    .btn-dl.loading{opacity:0.6;pointer-events:none}
+    .meta-bar{background:var(--surface);border-bottom:1px solid var(--border);
+      padding:10px 32px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+    .meta-item{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+    .meta-item strong{color:var(--text)}
+    .col-tag{font-family:'JetBrains Mono',monospace;font-size:10px;
+      background:rgba(37,99,235,0.15);color:var(--accent2);
+      border:1px solid rgba(37,99,235,0.25);border-radius:6px;padding:2px 8px}
+    main{padding:28px 32px 60px;max-width:1400px;margin:0 auto;position:relative;z-index:1}
+    .section-label{font-size:10px;font-weight:700;letter-spacing:3px;color:var(--muted);
+      text-transform:uppercase;margin:32px 0 16px;
+      display:flex;align-items:center;gap:10px}
+    .section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+    .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+    .kpi-card{background:var(--surface);border:1px solid var(--border);
+      border-radius:16px;padding:20px 22px;position:relative;overflow:hidden;
+      transition:all 0.3s;animation:fadeUp 0.5s ease both;cursor:default}
+    .kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+    .kpi-card:nth-child(1)::before{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+    .kpi-card:nth-child(2)::before{background:linear-gradient(90deg,var(--green),#4ade80)}
+    .kpi-card:nth-child(3)::before{background:linear-gradient(90deg,var(--red),#f87171)}
+    .kpi-card:nth-child(4)::before{background:linear-gradient(90deg,var(--orange),#fb923c)}
+    .kpi-card:nth-child(5)::before{background:linear-gradient(90deg,var(--purple),#c084fc)}
+    .kpi-card:hover{transform:translateY(-5px);border-color:var(--accent2);
+      box-shadow:0 16px 40px rgba(37,99,235,0.15)}
+    .kpi-label{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:600}
+    .kpi-value{font-size:26px;font-weight:800;color:var(--text);margin:8px 0 6px;letter-spacing:-1px}
+    .kpi-meta{display:flex;gap:10px;flex-wrap:wrap}
+    .kpi-sub{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted)}
+    .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+    .chart-card{background:var(--surface);border:1px solid var(--border);
+      border-radius:16px;padding:24px;
+      transition:all 0.3s;animation:fadeUp 0.5s ease both;position:relative}
+    .chart-card:hover{transform:translateY(-4px);border-color:var(--accent2);
+      box-shadow:0 16px 48px rgba(37,99,235,0.12)}
+    .chart-card.wide{grid-column:span 2}
+    .chart-card h3{font-size:13px;font-weight:700;color:var(--text);
+      margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid var(--border);
+      display:flex;align-items:center;justify-content:space-between}
+    .chart-card h3 .expand{font-size:11px;color:var(--muted);font-weight:400;
+      cursor:pointer;padding:4px 10px;border-radius:8px;border:1px solid var(--border);
+      transition:all 0.2s}
+    .chart-card h3 .expand:hover{background:var(--accent);color:white;border-color:var(--accent)}
+    .chart-wrap{position:relative;width:100%}
+    .chart-wrap canvas{width:100%!important}
+    .heatmap-table{width:100%;border-collapse:collapse;font-size:11px}
+    .heatmap-table th,.heatmap-table td{padding:10px 8px;text-align:center;border-radius:6px}
+    .heatmap-table th{color:var(--muted);font-weight:600;font-family:'JetBrains Mono',monospace}
+    .modal-overlay{display:none;position:fixed;inset:0;z-index:1000;
+      background:rgba(13,17,23,0.95);backdrop-filter:blur(12px);
+      align-items:center;justify-content:center;padding:24px}
+    .modal-overlay.active{display:flex}
+    .modal{background:var(--surface);border:1px solid var(--border);
+      border-radius:20px;padding:28px;max-width:900px;width:100%;
+      animation:scaleIn 0.3s cubic-bezier(0.34,1.56,0.64,1) both}
+    .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+    .modal-header h3{font-size:15px;font-weight:700}
+    .modal-close{background:var(--card);border:1px solid var(--border);
+      color:var(--muted);width:34px;height:34px;border-radius:10px;
+      cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;
+      transition:all 0.2s}
+    .modal-close:hover{background:var(--red);color:white;border-color:var(--red)}
+    .toast{position:fixed;bottom:28px;right:28px;z-index:2000;
+      background:var(--surface);border:1px solid var(--green);border-radius:14px;
+      padding:14px 20px;display:flex;align-items:center;gap:10px;
+      font-size:13px;color:var(--text);box-shadow:0 8px 32px rgba(0,0,0,0.4);
+      transform:translateY(80px);opacity:0;transition:all 0.4s cubic-bezier(0.34,1.56,0.64,1)}
+    .toast.show{transform:translateY(0);opacity:1}
+    footer{text-align:center;padding:20px;background:var(--surface);
+      border-top:1px solid var(--border);font-size:12px;color:var(--muted);
+      font-family:'JetBrains Mono',monospace;position:relative;z-index:1}
+    footer a{color:var(--accent2);text-decoration:none}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes scaleIn{from{opacity:0;transform:scale(0.85)}to{opacity:1;transform:scale(1)}}
+    .kpi-card:nth-child(1){animation-delay:0.05s}.kpi-card:nth-child(2){animation-delay:0.10s}
+    .kpi-card:nth-child(3){animation-delay:0.15s}.kpi-card:nth-child(4){animation-delay:0.20s}
+    .kpi-card:nth-child(5){animation-delay:0.25s}
+    .chart-card:nth-child(1){animation-delay:0.10s}.chart-card:nth-child(2){animation-delay:0.15s}
+    .chart-card:nth-child(3){animation-delay:0.20s}.chart-card:nth-child(4){animation-delay:0.25s}
+    .chart-card:nth-child(5){animation-delay:0.30s}.chart-card:nth-child(6){animation-delay:0.35s}
+    @media(max-width:768px){
+      main{padding:16px 12px 40px}.charts-grid{grid-template-columns:1fr}
+      .chart-card.wide{grid-column:span 1}header{padding:0 16px}}
+  </style>
+</head>
+<body>
+<div class="bg-grid"></div>
+
+<header>
+  <div class="logo">Data<span>Viz</span></div>
+  <div class="header-right">
+    <span class="file-tag">📄 {{ filename }}</span>
+    <button class="btn btn-dl" id="dlBtn" onclick="downloadPDF()">⬇ Download PDF</button>
+    <a href="/" class="btn btn-back">← New Upload</a>
+  </div>
+</header>
+
+<div class="meta-bar">
+  <div class="meta-item">📊 <strong>{{ rows }}</strong>&nbsp;rows</div>
+  <div class="meta-item">🗂️ <strong>{{ cols }}</strong>&nbsp;columns</div>
+  <div class="meta-item">
+    {% for col in columns[:8] %}<span class="col-tag">{{ col }}</span>{% endfor %}
+    {% if columns|length > 8 %}<span class="col-tag">+{{ columns|length - 8 }}</span>{% endif %}
+  </div>
+</div>
+
+<main id="dashContent">
+  {% if kpis %}
+  <div class="section-label">📌 Key Performance Indicators</div>
+  <div class="kpi-grid">
+    {% for kpi in kpis %}
+    <div class="kpi-card">
+      <div class="kpi-label">{{ kpi.label }}</div>
+      <div class="kpi-value">{{ kpi.value }}</div>
+      <div class="kpi-meta">
+        <span class="kpi-sub">{{ kpi.avg }}</span>
+        <span class="kpi-sub">{{ kpi.min }}</span>
+        <span class="kpi-sub">{{ kpi.max }}</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if charts %}
+  <div class="section-label">📈 Visualizations — click expand to zoom</div>
+  <div class="charts-grid" id="chartsGrid">
+    {% for chart in charts %}
+    <div class="chart-card {% if chart.wide %}wide{% endif %}" id="card_{{ loop.index0 }}">
+      <h3>
+        {{ chart.title }}
+        <span class="expand" onclick="expandChart({{ loop.index0 }})">⛶ Expand</span>
+      </h3>
+      <div class="chart-wrap">
+        {% if chart.type == 'heatmap' %}
+          <table class="heatmap-table" id="chart_{{ loop.index0 }}"></table>
+        {% else %}
+          <canvas id="chart_{{ loop.index0 }}" height="{% if chart.wide %}120{% else %}220{% endif %}"></canvas>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</main>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitle"></h3>
+      <button class="modal-close" onclick="closeModalDirect()">✕</button>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="modalCanvas" height="300"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span style="font-size:20px">✅</span>
+  <div><strong>Downloaded!</strong><br><span style="font-size:11px;color:var(--muted)">Check your Downloads folder</span></div>
+</div>
+
+<footer>
+  Built by Vadithe Sai Naik &nbsp;|&nbsp; DataViz Dashboard &nbsp;|&nbsp;
+  <a href="https://github.com/sainaik005/sales-dashboard">GitHub ↗</a>
+</footer>
+
+<script>
+const COLORS = ["#2563eb","#16a34a","#dc2626","#d97706","#7c3aed","#0891b2","#be185d","#059669"];
+const charts_data = {{ charts | tojson }};
+const chartInstances = {};
+let modalChart = null;
+
+Chart.defaults.color = "#8b949e";
+Chart.defaults.font.family = "Sora";
+
+function buildChart(canvasId, chart) {
+  const ctx = document.getElementById(canvasId);
+  if (!ctx) return null;
+  if (ctx.tagName === 'TABLE') { buildHeatmap(ctx, chart); return null; }
+
+  const gridOpts = { color:"rgba(48,54,61,0.8)", drawBorder:false };
+  let config = {};
+
+  if (chart.type === "line") {
+    config = { type:"line", data:{ labels:chart.labels, datasets:[{
+      label:chart.label, data:chart.values,
+      borderColor:COLORS[0], backgroundColor:COLORS[0]+"22",
+      borderWidth:2.5, pointRadius:4, pointHoverRadius:7, tension:0.35, fill:true
+    }]}, options:{ responsive:true,
+      plugins:{ legend:{display:false}, tooltip:{mode:"index"} },
+      scales:{ x:{grid:gridOpts, ticks:{maxTicksLimit:10}}, y:{grid:gridOpts, beginAtZero:false} }
+    }};
+  } else if (chart.type === "forecast") {
+    config = { type:"line", data:{ labels:chart.labels, datasets:[
+      { label:"Actual", data:chart.actual, borderColor:COLORS[0], backgroundColor:COLORS[0]+"22",
+        borderWidth:2.5, pointRadius:4, tension:0.3, fill:true, spanGaps:false },
+      { label:"Forecast", data:chart.forecast, borderColor:COLORS[2], backgroundColor:COLORS[2]+"22",
+        borderWidth:2.5, borderDash:[6,4], pointRadius:4, tension:0.3, fill:true, spanGaps:false }
+    ]}, options:{ responsive:true,
+      plugins:{ legend:{labels:{color:"#8b949e"}} },
+      scales:{ x:{grid:gridOpts, ticks:{maxTicksLimit:10}}, y:{grid:gridOpts, beginAtZero:false} }
+    }};
+  } else if (chart.type === "bar") {
+    config = { type:"bar", data:{ labels:chart.labels, datasets:[{
+      label:chart.label, data:chart.values,
+      backgroundColor:COLORS, borderColor:"#161b22", borderWidth:1.5, borderRadius:6
+    }]}, options:{ responsive:true,
+      plugins:{ legend:{display:false} },
+      scales:{ x:{grid:{display:false}}, y:{grid:gridOpts} }
+    }};
+  } else if (chart.type === "doughnut") {
+    config = { type:"doughnut", data:{ labels:chart.labels, datasets:[{
+      data:chart.values, backgroundColor:COLORS, borderColor:"#161b22", borderWidth:3, hoverOffset:8
+    }]}, options:{ responsive:true, cutout:"62%",
+      plugins:{ legend:{ position:"right", labels:{ color:"#8b949e", padding:14, font:{size:12} } } }
+    }};
+  } else if (chart.type === "hbar") {
+    config = { type:"bar", data:{ labels:chart.labels, datasets:[{
+      label:chart.label, data:chart.values,
+      backgroundColor:COLORS[1], borderColor:"#161b22", borderWidth:1.5, borderRadius:6
+    }]}, options:{ responsive:true, indexAxis:"y",
+      plugins:{ legend:{display:false} },
+      scales:{ x:{grid:gridOpts}, y:{grid:{display:false}} }
+    }};
+  } else if (chart.type === "grouped") {
+    config = { type:"bar", data:{ labels:chart.labels,
+      datasets:chart.datasets.map((d,i)=>({
+        label:d.label, data:d.data,
+        backgroundColor:COLORS[i%COLORS.length], borderColor:"#161b22", borderWidth:1.5, borderRadius:4
+      }))
+    }, options:{ responsive:true,
+      plugins:{ legend:{labels:{color:"#8b949e"}} },
+      scales:{ x:{grid:{display:false}}, y:{grid:gridOpts} }
+    }};
+  }
+
+  if (Object.keys(config).length) return new Chart(ctx, config);
+  return null;
+}
+
+function buildHeatmap(table, chart) {
+  const labels = chart.labels, matrix = chart.matrix;
+  let html = "<tr><th></th>" + labels.map(l=>`<th>${l}</th>`).join("") + "</tr>";
+  matrix.forEach((row,i) => {
+    html += `<tr><th style="color:var(--text);text-align:left">${labels[i]}</th>`;
+    row.forEach(val => {
+      const v = parseFloat(val), abs = Math.abs(v);
+      const bg = v > 0 ? `rgba(37,99,235,${abs*0.8})` : `rgba(239,68,68,${abs*0.8})`;
+      const col = abs > 0.5 ? "white" : "var(--muted)";
+      html += `<td style="background:${bg};color:${col};font-weight:700;font-family:'JetBrains Mono',monospace">${val}</td>`;
+    });
+    html += "</tr>";
+  });
+  table.innerHTML = html;
+}
+
+// Build all charts on load
+window.addEventListener("DOMContentLoaded", () => {
+  charts_data.forEach((chart, i) => {
+    const inst = buildChart(`chart_${i}`, chart);
+    if (inst) chartInstances[i] = { instance:inst, data:chart };
+  });
+});
+
+// Expand modal
+function expandChart(idx) {
+  const chart = charts_data[idx];
+  if (!chart || chart.type === "heatmap") return;
+  document.getElementById("modalTitle").textContent = chart.title;
+  document.getElementById("modalOverlay").classList.add("active");
+  document.body.style.overflow = "hidden";
+  if (modalChart) { modalChart.destroy(); modalChart = null; }
+  setTimeout(() => { modalChart = buildChart("modalCanvas", chart); }, 50);
+}
+function closeModalDirect() {
+  document.getElementById("modalOverlay").classList.remove("active");
+  document.body.style.overflow = "";
+  if (modalChart) { modalChart.destroy(); modalChart = null; }
+}
+function closeModal(e) {
+  if (e.target === document.getElementById("modalOverlay")) closeModalDirect();
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModalDirect(); });
+
+// ── Download PDF — canvas → image first so charts appear ──────────────
+async function downloadPDF() {
+  const btn = document.getElementById("dlBtn");
+  btn.classList.add("loading");
+  btn.innerHTML = "⏳ Generating...";
+
+  // 1. Convert every canvas to a static <img>
+  const replacements = [];
+  document.querySelectorAll("canvas").forEach(canvas => {
+    if (canvas.id === "modalCanvas") return;
+    const img = document.createElement("img");
+    img.src   = canvas.toDataURL("image/png", 1.0);
+    img.style.cssText = "width:100%;border-radius:10px;display:block";
+    canvas.parentNode.insertBefore(img, canvas);
+    canvas.style.display = "none";
+    replacements.push({ canvas, img });
+  });
+
+  // 2. Hide header & buttons from PDF
+  const header    = document.querySelector("header");
+  const metaBar   = document.querySelector(".meta-bar");
+  const expandBtns= document.querySelectorAll(".expand");
+  header.style.display  = "none";
+  metaBar.style.display = "none";
+  expandBtns.forEach(b => b.style.display = "none");
+
+  // 3. Generate PDF
+  const el  = document.getElementById("dashContent");
+  const opt = {
+    margin:    [8, 8, 8, 8],
+    filename:  "DataViz_Dashboard.pdf",
+    image:     { type:"jpeg", quality:0.98 },
+    html2canvas: { scale:2, useCORS:true, backgroundColor:"#0d1117", logging:false },
+    jsPDF:     { unit:"mm", format:"a4", orientation:"landscape" },
+    pagebreak: { mode:["avoid-all","css","legacy"] }
+  };
+
+  html2pdf().set(opt).from(el).save().then(() => {
+    // 4. Restore everything
+    replacements.forEach(({ canvas, img }) => {
+      canvas.style.display = "";
+      img.remove();
+    });
+    header.style.display  = "";
+    metaBar.style.display = "";
+    expandBtns.forEach(b => b.style.display = "");
+
+    btn.classList.remove("loading");
+    btn.innerHTML = "⬇ Download PDF";
+    const t = document.getElementById("toast");
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 3500);
+  });
+}
+</script>
+</body>
+</html>
